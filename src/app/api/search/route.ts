@@ -143,7 +143,18 @@ export async function GET(request: Request) {
     }
 
     const queryLower = query.toLowerCase()
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+          results: [],
+        },
+        { status: 404 }
+      )
+    }
+
     const results: SearchResult[] = []
 
     // Get all workspace entries

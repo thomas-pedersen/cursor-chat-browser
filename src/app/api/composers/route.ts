@@ -6,9 +6,19 @@ import Database from 'better-sqlite3'
 import { ComposerChat, ComposerData } from '@/types/workspace'
 import { resolveWorkspacePath } from '@/utils/workspace-path'
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+        },
+        { status: 404 }
+      )
+    }
+
     const composers = []
     
     const entries = await fs.readdir(workspacePath, { withFileTypes: true })

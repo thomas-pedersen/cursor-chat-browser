@@ -27,6 +27,7 @@ interface Project {
 
 export function WorkspaceList() {
   const [projects, setProjects] = useState<Project[]>([])
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -34,9 +35,20 @@ export function WorkspaceList() {
       try {
         const response = await fetch('/api/workspaces')
         const data = await response.json()
-        setProjects(data || [])
+        if (!response.ok || !Array.isArray(data)) {
+          setErrorMessage(
+            typeof data?.error === 'string'
+              ? data.error
+              : 'Failed to load workspaces. Check your workspace path configuration.'
+          )
+          setProjects([])
+          return
+        }
+        setErrorMessage(null)
+        setProjects(data)
       } catch (error) {
         console.error('Failed to fetch projects:', error)
+        setErrorMessage('Failed to load workspaces. Check your workspace path configuration.')
         setProjects([])
       } finally {
         setIsLoading(false)
@@ -173,11 +185,27 @@ export function WorkspaceList() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Alert>
+            <Alert variant={errorMessage ? 'destructive' : 'default'}>
               <Info className="h-4 w-4" />
               <AlertDescription>
-                This could be due to an incorrect workspace path configuration or no Cursor projects being available.
-                Check the configuration page to verify your Cursor workspace storage location.
+                {errorMessage ? (
+                  <>
+                    {errorMessage}{' '}
+                    <Link href="/config" className="underline font-medium">
+                      Open configuration
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  <>
+                    This could be due to an incorrect workspace path configuration or no Cursor projects being available.
+                    Check the{' '}
+                    <Link href="/config" className="underline font-medium">
+                      configuration page
+                    </Link>{' '}
+                    to verify your Cursor workspace storage location.
+                  </>
+                )}
               </AlertDescription>
             </Alert>
           </CardContent>
