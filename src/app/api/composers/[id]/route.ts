@@ -11,7 +11,17 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+        },
+        { status: 404 }
+      )
+    }
+
     const entries = await fs.readdir(workspacePath, { withFileTypes: true })
     
     for (const entry of entries) {

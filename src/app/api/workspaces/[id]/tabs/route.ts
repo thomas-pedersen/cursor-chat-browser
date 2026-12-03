@@ -356,7 +356,17 @@ export async function GET(
   let globalDb: any = null
   
   try {
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+        },
+        { status: 404 }
+      )
+    }
+
     const globalDbPath = path.join(workspacePath, '..', 'globalStorage', 'state.vscdb')
 
     const response: { tabs: ChatTab[], composers?: ComposerData } = { tabs: [] }

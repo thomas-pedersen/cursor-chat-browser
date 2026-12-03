@@ -28,6 +28,10 @@ export function ComposerList() {
       try {
         const response = await fetch('/api/composers')
         const data = await response.json()
+        if (!response.ok || !Array.isArray(data)) {
+          setComposers([])
+          return
+        }
         
         // Sort by last message timestamp, newest first
         data.sort((a: ComposerWithWorkspace, b: ComposerWithWorkspace) => {

@@ -143,9 +143,19 @@ function determineProjectForConversation(
   return null
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+        },
+        { status: 404 }
+      )
+    }
+
     const projects: Project[] = []
     
     // Get all workspace entries first
@@ -281,7 +291,8 @@ export async function GET() {
     // Create projects with their conversation counts
     for (const entry of workspaceEntries) {
       const dbPath = path.join(workspacePath, entry.name, 'state.vscdb')
-      const stats = await fs.stat(dbPath)
+      const statTarget = existsSync(dbPath) ? dbPath : entry.workspaceJsonPath
+      const stats = await fs.stat(statTarget)
       
       // Get workspace name
       let workspaceName = `Project ${entry.name.slice(0, 8)}`

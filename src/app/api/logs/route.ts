@@ -22,9 +22,20 @@ function extractChatIdFromBubbleKey(key: string): string | null {
   return match ? match[1] : null
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const workspacePath = resolveWorkspacePath()
+    const workspacePath = resolveWorkspacePath(request)
+    if (!workspacePath || !existsSync(workspacePath)) {
+      return NextResponse.json(
+        {
+          error: `Workspace storage directory not found: ${workspacePath}. Configure the path on /config.`,
+          workspacePath,
+          logs: [],
+        },
+        { status: 404 }
+      )
+    }
+
     const logs: WorkspaceLog[] = []
     
     // Check global storage for chat data (new Cursor format)

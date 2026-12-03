@@ -6,15 +6,23 @@ import { expandTildePath } from '@/utils/path'
 
 export async function POST(request: Request) {
   try {
-    const { path: workspacePath } = await request.json()
+    const body = await request.json()
+    const workspacePath = typeof body?.path === 'string' ? body.path : ''
     console.log('Original path:', workspacePath)
     
     const expandedPath = expandTildePath(workspacePath)
     console.log('Expanded path:', expandedPath)
+
+    if (!expandedPath) {
+      return NextResponse.json(
+        { valid: false, error: 'Workspace path cannot be empty' },
+        { status: 400 }
+      )
+    }
     
     if (!existsSync(expandedPath)) {
       console.log('Path does not exist:', expandedPath)
-      return NextResponse.json({ valid: false, error: 'Path does not exist' })
+      return NextResponse.json({ valid: false, error: 'Path does not exist', expandedPath })
     }
 
     const entries = await fs.readdir(expandedPath, { withFileTypes: true })
@@ -32,7 +40,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       valid: workspaceCount > 0,
-      workspaceCount
+      workspaceCount,
+      expandedPath
     })
   } catch (error) {
     console.error('Validation error:', error)

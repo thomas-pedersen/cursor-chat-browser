@@ -6,7 +6,6 @@ import { useState, useEffect } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { expandTildePath } from "@/utils/path"
 
 // Function to detect OS, WSL and remote SSH
 async function detectEnvironment(): Promise<{ os: string, isWSL: boolean, isRemote: boolean }> {
@@ -71,20 +70,27 @@ export default function ConfigPage() {
       // Try to validate the detected path
       if (detectedPath) {
         try {
-          const expandedPath = expandTildePath(detectedPath)
           const response = await fetch('/api/validate-path', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ path: expandedPath }),
+            body: JSON.stringify({ path: detectedPath }),
           })
 
           const data = await response.json()
 
           if (data.valid) {
-            localStorage.setItem('workspacePath', expandedPath)
-            document.cookie = `workspacePath=${encodeURIComponent(expandedPath)}; path=/`
+            const resolvedPath = data.expandedPath || detectedPath
+            localStorage.setItem('workspacePath', resolvedPath)
+            document.cookie = `workspacePath=${encodeURIComponent(resolvedPath)}; path=/`
+            await fetch('/api/set-workspace', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ path: resolvedPath }),
+            })
             router.push('/')
             return
           }
@@ -100,28 +106,36 @@ export default function ConfigPage() {
 
   const validateAndSave = async () => {
     try {
-      const expandedPath = expandTildePath(config.workspacePath)
-      
+      const trimmedPath = config.workspacePath.trim()
+      if (!trimmedPath) {
+        setStatus({
+          type: 'error',
+          message: 'Please enter a valid Cursor workspace storage path'
+        })
+        return
+      }
+
       const response = await fetch('/api/validate-path', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ path: expandedPath }),
+        body: JSON.stringify({ path: trimmedPath }),
       })
 
       const data = await response.json()
 
       if (data.valid) {
-        localStorage.setItem('workspacePath', expandedPath)
-        document.cookie = `workspacePath=${encodeURIComponent(expandedPath)}; path=/`
+        const resolvedPath = data.expandedPath || trimmedPath
+        localStorage.setItem('workspacePath', resolvedPath)
+        document.cookie = `workspacePath=${encodeURIComponent(resolvedPath)}; path=/`
         
         await fetch('/api/set-workspace', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ path: expandedPath }),
+          body: JSON.stringify({ path: resolvedPath }),
         })
         
         setStatus({
@@ -135,7 +149,7 @@ export default function ConfigPage() {
       } else {
         setStatus({
           type: 'error',
-          message: 'No workspaces found in the specified location'
+          message: data.error || 'No workspaces found in the specified location'
         })
       }
     } catch (error) {
